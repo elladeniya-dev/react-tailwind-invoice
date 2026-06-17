@@ -24,4 +24,4 @@ dist-ssr
 *.sw?
 
 # Personal Data
-src/data.js
+src/data/data.js

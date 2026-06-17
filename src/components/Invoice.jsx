@@ -1,5 +1,5 @@
 import React from 'react';
-import { invoiceData } from '../data';
+import { invoiceData } from '../data/data';
 
 export default function Invoice() {
   const d = (val) => val || '-';

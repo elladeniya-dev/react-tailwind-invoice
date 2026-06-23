@@ -41,7 +41,23 @@ export default function Invoice() {
     const saved = localStorage.getItem("invoiceData");
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        // Migrate: convert old single-object payment to array
+        if (parsed.payment && !Array.isArray(parsed.payment)) {
+          parsed.payment = [parsed.payment];
+        }
+        // Merge: if defaultData has more accounts than saved, append the extras
+        if (
+          Array.isArray(parsed.payment) &&
+          Array.isArray(defaultData.payment) &&
+          parsed.payment.length < defaultData.payment.length
+        ) {
+          parsed.payment = [
+            ...parsed.payment,
+            ...defaultData.payment.slice(parsed.payment.length),
+          ];
+        }
+        return parsed;
       } catch (e) {
         return defaultData;
       }
@@ -73,6 +89,14 @@ export default function Invoice() {
       ...prev,
       [parent]: { ...prev[parent], [field]: value },
     }));
+  };
+
+  const updatePaymentAccount = (index, field, value) => {
+    setData((prev) => {
+      const accounts = Array.isArray(prev.payment) ? [...prev.payment] : [prev.payment];
+      accounts[index] = { ...accounts[index], [field]: value };
+      return { ...prev, payment: accounts };
+    });
   };
 
   const updateItem = (index, field, value) => {
@@ -438,31 +462,42 @@ export default function Invoice() {
               {/* Payment Instructions */}
               <div className="flex-1 flex flex-col">
                 <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-2">Payment Instructions</p>
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5 flex-1">
-                  <div className="flex items-center gap-3">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide w-16 shrink-0">Bank</span>
-                    <EditableText
-                      value={data.payment?.bankName}
-                      onChange={(v) => updateNested("payment", "bankName", v)}
-                      className="text-[11px] font-semibold text-slate-800"
-                    />
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide w-16 shrink-0">Account</span>
-                    <EditableText
-                      value={data.payment?.accountName}
-                      onChange={(v) => updateNested("payment", "accountName", v)}
-                      className="text-[11px] font-semibold text-slate-800"
-                    />
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide w-16 shrink-0">Acc. No.</span>
-                    <EditableText
-                      value={data.payment?.accountNo}
-                      onChange={(v) => updateNested("payment", "accountNo", v)}
-                      className="text-[11px] font-mono font-semibold text-slate-800 tracking-wide"
-                    />
-                  </div>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 flex-1 flex gap-0">
+                  {(Array.isArray(data.payment) ? data.payment : [data.payment]).map((acct, idx, arr) => (
+                    <div key={idx} className={`flex-1 ${idx > 0 ? "pl-4 border-l border-slate-200" : ""} ${idx < arr.length - 1 ? "pr-4" : ""}`}>
+                      {arr.length > 1 && (
+                        <p className="text-[8px] font-bold text-indigo-400 uppercase tracking-widest mb-1.5">
+                          Account {idx + 1}
+                        </p>
+                      )}
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3">
+                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide w-16 shrink-0">Bank</span>
+                          <EditableText
+                            value={acct?.bankName}
+                            onChange={(v) => updatePaymentAccount(idx, "bankName", v)}
+                            className="text-[11px] font-semibold text-slate-800"
+                          />
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide w-16 shrink-0">Account</span>
+                          <EditableText
+                            value={acct?.accountName}
+                            onChange={(v) => updatePaymentAccount(idx, "accountName", v)}
+                            className="text-[11px] font-semibold text-slate-800"
+                          />
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide w-16 shrink-0">Acc. No.</span>
+                          <EditableText
+                            value={acct?.accountNo}
+                            onChange={(v) => updatePaymentAccount(idx, "accountNo", v)}
+                            className="text-[11px] font-mono font-semibold text-slate-800 tracking-wide"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
                 <p className="text-[9px] text-slate-400 italic mt-2.5 flex items-center gap-1.5">
                   <svg className="w-3 h-3 text-indigo-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" /></svg>
